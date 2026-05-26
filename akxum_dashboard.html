@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Akxum Capital Dashboard Completo</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="font-inter bg-gray-50 text-gray-900">
+
+<header class="bg-blue-900 text-white p-4 fixed w-full z-50 shadow-md">
+  <div class="max-w-7xl mx-auto flex justify-between items-center">
+    <h1 class="text-2xl font-bold">Akxum Capital Dashboard Completo</h1>
+    <button id="exportPdf" class="bg-yellow-400 hover:bg-yellow-500 text-blue-900 font-semibold px-4 py-2 rounded-lg transition">Exportar PDF</button>
+  </div>
+</header>
+
+<main class="pt-24 max-w-7xl mx-auto px-6 space-y-12">
+
+  <!-- Filtros -->
+  <section>
+    <h2 class="text-3xl font-bold mb-6">Filtros de Simulação</h2>
+    <div class="grid md:grid-cols-4 gap-4">
+      <select id="startupFilter" class="p-2 border rounded">
+        <option value="all">Todas as Startups</option>
+        <option value="fintech">Fintech Innovate</option>
+        <option value="agritech">Agritech Growth</option>
+        <option value="saude">Saúde Digital</option>
+        <option value="energia">Energia Renovável</option>
+      </select>
+
+      <select id="sectorFilter" class="p-2 border rounded">
+        <option value="all">Todos os Setores</option>
+        <option value="fintech">Fintech</option>
+        <option value="agritech">Agritech</option>
+        <option value="saude">Saúde</option>
+        <option value="energia">Energia</option>
+      </select>
+
+      <input type="range" id="optimistic" min="50" max="200" value="120" class="p-2">
+      <span id="optimisticVal" class="text-center">Otimista: 120%</span>
+      <input type="range" id="realistic" min="50" max="200" value="100" class="p-2">
+      <span id="realisticVal" class="text-center">Realista: 100%</span>
+      <input type="range" id="pessimistic" min="50" max="200" value="80" class="p-2">
+      <span id="pessimisticVal" class="text-center">Pessimista: 80%</span>
+    </div>
+  </section>
+
+  <!-- Gráficos -->
+  <section class="grid md:grid-cols-2 gap-8">
+    <canvas id="portfolioChart" class="bg-white p-6 rounded-xl shadow-lg"></canvas>
+    <canvas id="sectorChart" class="bg-white p-6 rounded-xl shadow-lg"></canvas>
+  </section>
+
+</main>
+
+<footer class="bg-blue-900 text-white text-center py-12 mt-12">
+  <p>© 2026 Akxum Capital. Todos os direitos reservados.</p>
+</footer>
+
+<script>
+const years = ['2025','2026','2027','2028','2029','2030','2031','2032'];
+
+const startupData = {
+  fintech:{name:'Fintech Innovate', sector:'fintech', portfolio:[2,3,5,7,8,9,10,10]},
+  agritech:{name:'Agritech Growth', sector:'agritech', portfolio:[1,2,3,4,5,5,6,6]},
+  saude:{name:'Saúde Digital', sector:'saude', portfolio:[0.5,1,2,3,4,5,6,7]},
+  energia:{name:'Energia Renovável', sector:'energia', portfolio:[1,1.5,2,3,4,5,5,5.5]}
+};
+
+const ctxPortfolio = document.getElementById('portfolioChart').getContext('2d');
+const ctxSector = document.getElementById('sectorChart').getContext('2d');
+
+let portfolioChart = new Chart(ctxPortfolio, {type:'line', data:{labels:years, datasets:[]}, options:{responsive:true, plugins:{legend:{position:'top'}}, scales:{y:{beginAtZero:true}}}});
+let sectorChart = new Chart(ctxSector, {type:'bar', data:{labels:years, datasets:[]}, options:{responsive:true, plugins:{legend:{position:'top'}}, scales:{y:{beginAtZero:true}}}});
+
+function updateCharts(){
+  const startupFilter = document.getElementById('startupFilter').value;
+  const sectorFilter = document.getElementById('sectorFilter').value;
+  const optimisticFactor = document.getElementById('optimistic').value/100;
+  const realisticFactor = document.getElementById('realistic').value/100;
+  const pessimisticFactor = document.getElementById('pessimistic').value/100;
+
+  let selected = Object.values(startupData).filter(s=>(startupFilter==='all'||s.name===startupData[startupFilter].name)&&(sectorFilter==='all'||s.sector===sectorFilter));
+
+  portfolioChart.data.datasets = selected.map(s=>({
+    label:s.name+' (Otimista)',
+    data:s.portfolio.map(v=>v*optimisticFactor),
+    borderColor:'#10B981',
+    backgroundColor:'rgba(16,185,129,0.2)',
+    fill:true,
+    tension:0.4
+  })).concat(selected.map(s=>({
+    label:s.name+' (Realista)',
+    data:s.portfolio.map(v=>v*realisticFactor),
+    borderColor:'#3B82F6',
+    backgroundColor:'rgba(59,130,246,0.2)',
+    fill:true,
+    tension:0.4
+  }))).concat(selected.map(s=>({
+    label:s.name+' (Pessimista)',
+    data:s.portfolio.map(v=>v*pessimisticFactor),
+    borderColor:'#EF4444',
+    backgroundColor:'rgba(239,68,68,0.2)',
+    fill:true,
+    tension:0.4
+  })));
+
+  const sectors = [...new Set(selected.map(s=>s.sector))];
+  sectorChart.data.datasets = sectors.map(sec=>{
+    const secStartups = selected.filter(s=>s.sector===sec);
+    const combined = years.map((_,i)=>secStartups.reduce((sum,s)=>sum+s.portfolio[i],0));
+    return {label:sec.charAt(0).toUpperCase()+sec.slice(1), data:combined, backgroundColor:'#'+Math.floor(Math.random()*16777215).toString(16)};
+  });
+
+  portfolioChart.update();
+  sectorChart.update();
+}
+
+['startupFilter','sectorFilter','optimistic','realistic','pessimistic'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', updateCharts);
+});
+updateCharts();
+</script>
+
+</body>
+  </html>
